@@ -60,6 +60,26 @@
     return clickables(root).find((el) => hasWord(el, words) && !exclude.some((x) => hasWord(el, x))) || null;
   }
 
+  // LinkedIn renders its chat window (and possibly dialogs) inside a shadow root
+  // (#interop-outlet), which document.querySelectorAll can't see. Search every open shadow root too.
+  function allRoots() {
+    const roots = [document];
+    const walk = (root) => {
+      for (const el of root.querySelectorAll("*")) {
+        if (el.shadowRoot) {
+          roots.push(el.shadowRoot);
+          walk(el.shadowRoot);
+        }
+      }
+    };
+    walk(document);
+    return roots;
+  }
+
+  function deepAll(selector) {
+    return allRoots().flatMap((r) => [...r.querySelectorAll(selector)]);
+  }
+
   async function waitFor(fn, timeout = 8000, every = 250) {
     const end = Date.now() + timeout;
     while (Date.now() < end) {
@@ -77,7 +97,7 @@
   }
 
   function openDialog() {
-    return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].filter(visible).pop() || null;
+    return deepAll('[role="dialog"], [role="alertdialog"]').filter(visible).pop() || null;
   }
 
   function setNativeValue(textarea, value) {
@@ -87,7 +107,7 @@
     textarea.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  function typeIntoEditor(editor, text) {
+  async function typeIntoEditor(editor, text) {
     editor.focus();
     document.execCommand("selectAll", false);
     document.execCommand("delete", false);
@@ -97,7 +117,15 @@
       if (i < lines.length - 1) document.execCommand("insertParagraph", false);
     });
     if (!editor.innerText.trim()) {
-      // Fallback if the editor ignored execCommand.
+      // Second try: hand the text to the editor as a paste, which rich-text editors handle themselves.
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      editor.focus();
+      editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      await sleep(400);
+    }
+    if (!editor.innerText.trim()) {
+      // Last resort if the editor ignored both.
       editor.replaceChildren(...lines.map((l) => {
         const p = document.createElement("p");
         if (l) p.textContent = l;
@@ -121,7 +149,7 @@
   function makePanel() {
     const host = document.createElement("div");
     host.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:2147483647;";
-    const root = host.attachShadow({ mode: "open" });
+    const root = host.attachShadow({ mode: "closed" }); // closed, so our own searches never see the panel
     root.innerHTML = `
       <style>
         .box { width: 300px; background: #fff; color: #1c2430; border: 1px solid #d0d6de; border-radius: 12px;
@@ -226,7 +254,7 @@
   }
 
   function openMenus() {
-    return [...document.querySelectorAll('[role="menu"], .artdeco-dropdown__content, [aria-hidden="false"]')].filter(visible);
+    return deepAll('[role="menu"], .artdeco-dropdown__content, [aria-hidden="false"]').filter(visible);
   }
 
   // Opens "More" and looks for Connect (or Pending) inside it. Leaves the menu open only if Connect was found.
@@ -317,15 +345,22 @@
     }
     btn.click();
     const editor = await waitFor(() => {
-      const eds = [...document.querySelectorAll('[contenteditable="true"][role="textbox"], .msg-form__contenteditable')].filter(visible);
+      const eds = deepAll('.msg-form__contenteditable, [contenteditable="true"][role="textbox"], [contenteditable="true"][aria-label]')
+        .filter((e) => visible(e) && e.isContentEditable);
       return eds.pop() || null;
-    }, 8000);
+    }, 10000);
     if (!editor) {
       panel.status("The message box didn't open. Use “Copy message”, paste it by hand, send, then press “I sent it”.", "warn");
       return;
     }
     await sleep(400);
-    typeIntoEditor(editor, text);
+    await typeIntoEditor(editor, text);
+    if (!editor.innerText.trim()) {
+      panel.status("The message box opened but wouldn't accept the text. Click into it, press ⌘V to paste (already copied), then Send.", "warn");
+      await navigator.clipboard.writeText(text).catch(() => {});
+      watchSend(editor, () => editor.innerText.trim(), editor);
+      return;
+    }
     const form = editor.closest("form") || editor.closest('[class*="msg-form"]') || document;
     const send = await waitFor(
       () => [...form.querySelectorAll('button[type="submit"], button')].filter(visible).find((b) => hasWord(b, WORDS.send)) || null,
