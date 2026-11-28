@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Outreach Queue Helper</title>
+  <style>
+    :root { --text: #1c2430; --muted: #637083; --line: #e2e6ec; --accent: #0a66c2; --bg: #fff; --err: #b42318; --ok: #1d7a46; }
+    @media (prefers-color-scheme: dark) {
+      :root { --text: #e6e9ee; --muted: #97a3b4; --line: #2c3540; --accent: #4c9eea; --bg: #1b2129; --err: #ff8a80; --ok: #6fd39a; }
+    }
+    body { width: 320px; margin: 0; padding: 14px; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); }
+    h1 { font-size: 15px; margin: 0 0 10px; }
+    p { margin: 0 0 10px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    input { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: var(--bg); color: var(--text); margin-bottom: 8px; }
+    button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; width: 100%; font-weight: 600; padding: 9px; }
+    button.link { border: none; background: none; color: var(--muted); text-decoration: underline; padding: 4px 0; font-size: 12.5px; }
+    .error { color: var(--err); }
+    .ok { color: var(--ok); }
+    .stats { display: flex; gap: 8px; margin: 8px 0 12px; }
+    .stat { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 8px; text-align: center; }
+    .stat b { display: block; font-size: 20px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Outreach Queue Helper</h1>
+
+  <section id="setup" class="hidden">
+    <p>Paste your private queue link (from your admin) once:</p>
+    <input id="link" placeholder="https://…/s/your-code" autocomplete="off">
+    <button id="save" class="primary">Save</button>
+    <p class="muted">Chrome will ask to let the helper reach your Outreach Queue app. That's needed to load your drafts and mark them sent.</p>
+  </section>
+
+  <section id="main" class="hidden">
+    <p id="hello"></p>
+    <div class="stats">
+      <div class="stat"><b id="ready">–</b>ready today</div>
+      <div class="stat"><b id="sent">–</b>sent today</div>
+    </div>
+    <div id="running" class="hidden">
+      <p><b>Running:</b> person <span id="pos"></span>. Check the message on LinkedIn and press <b>Send</b>.</p>
+      <button id="stop">Pause</button>
+    </div>
+    <div id="idle">
+      <button id="start" class="primary">Start</button>
+      <p class="muted">Opens each person's LinkedIn profile and types the message in. You press Send. Log in to LinkedIn first if you aren't already.</p>
+    </div>
+    <button id="forget" class="link">Use a different queue link</button>
+  </section>
+
+  <p id="note"></p>
+  <script src="popup.js"></script>
+</body>
+</html>

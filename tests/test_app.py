@@ -108,6 +108,22 @@ def test_write_custom_line_uses_fallbacks_and_handles_refusal():
         personalize.write_custom_line(client, lead, "{custom_line}")
 
 
+def test_extension_zip(client):
+    import io
+    import json
+    import zipfile
+
+    r = client.get("/extension.zip")
+    assert r.status_code == 200
+    zf = zipfile.ZipFile(io.BytesIO(r.data))
+    names = set(zf.namelist())
+    for f in ("manifest.json", "background.js", "linkedin.js", "popup.html", "popup.js"):
+        assert f"outreach-queue-extension/{f}" in names
+    manifest = json.loads(zf.read("outreach-queue-extension/manifest.json"))
+    assert manifest["manifest_version"] == 3
+    assert manifest["host_permissions"] == ["https://www.linkedin.com/*"]
+
+
 # ---------------------------------------------------------------- flow
 
 def test_admin_pages_need_login(client):
@@ -166,6 +182,15 @@ def test_end_to_end_flow(client):
     ben = db.list_senders()[1]
     assert client.post(f"/s/{ben['token']}/m/{drafts[0]['id']}", json={"action": "skip"}).status_code == 404
     assert client.get("/s/not-a-real-token").status_code == 404
+
+    # the extension's JSON view of Ben's queue
+    api = client.get(f"/s/{ben['token']}/api/queue").json
+    assert api["sender"] == "Ben" and api["remaining"] == 20
+    assert {d["kind"] for d in api["drafts"]} <= {"message", "connection"}
+    assert all(d["profile_url"].startswith("https://www.linkedin.com/in/") for d in api["drafts"])
+    assert client.get("/s/not-a-real-token/api/queue").status_code == 404
+    # Anna is at her cap, so the extension gets nothing to do
+    assert client.get(f"/s/{anna['token']}/api/queue").json["drafts"] == []
 
     export = client.get("/export.csv")
     assert export.status_code == 200 and b"Edited text" in export.data

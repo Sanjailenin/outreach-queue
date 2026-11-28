@@ -13,6 +13,21 @@
   <b>Mark sent</b>.
 </section>
 
+<section class="card how">
+  <details>
+    <summary><b>Faster: let the Chrome helper do the clicking</b> (you only press Send)</summary>
+    <ol>
+      <li><a href="{{ url_for('extension_zip') }}">Download the helper</a> and unzip it.</li>
+      <li>In Chrome, open <code>chrome://extensions</code>, turn on <b>Developer mode</b> (top right), click
+        <b>Load unpacked</b> and choose the unzipped <code>outreach-queue-extension</code> folder.</li>
+      <li>Click the puzzle icon in Chrome's toolbar, pin <b>Outreach Queue Helper</b>, click it, paste this page's
+        link and press <b>Save</b>. Allow access when Chrome asks.</li>
+      <li>Press <b>Start</b>. Log in to LinkedIn if asked. For each person the helper opens their profile and types
+        the message. Check it and press <b>Send</b> on LinkedIn, and it moves to the next person.</li>
+    </ol>
+  </details>
+</section>
+
 {% if remaining == 0 %}
   <section class="card done">You've hit today's limit of {{ sender.daily_cap }}. Nice work. More tomorrow.</section>
 {% elif not drafts %}

@@ -4,8 +4,11 @@
 Import a list of people, split it across your team, let Claude add one personal line to your template for each
 person, and give every teammate a simple daily queue of ready-to-send messages.
 
-It never logs in to LinkedIn and never sends anything by itself. A person reads every message and sends it from
-their own account. That keeps your team's LinkedIn accounts safe, and keeps the messages human.
+An optional **Chrome helper** does the clicking: it opens each person's profile, clicks Message or Connect, and
+types the message in. The sender only checks it and presses **Send**.
+
+It never stores LinkedIn passwords and never presses Send by itself. A person reads every message and sends it from
+their own account. That keeps the messages human and the risk to your team's accounts low.
 
 ```
  Admin                                     Each sender (private link, no password)
@@ -24,11 +27,13 @@ their own account. That keeps your team's LinkedIn accounts safe, and keeps the 
 ## Contents
 
 - [Features](#features)
+- [Before you start: permissions checklist](#before-you-start-permissions-checklist)
 - [Use it responsibly](#use-it-responsibly)
 - [Install](#install): [with Docker](#option-a-docker-recommended) or [with Python](#option-b-python-without-docker)
 - [Configure](#configure)
 - [First-time setup (admin)](#first-time-setup-admin)
 - [Daily routine (senders)](#daily-routine-senders)
+- [The Chrome helper](#the-chrome-helper)
 - [Lead CSV format](#lead-csv-format)
 - [Templates](#templates)
 - [Claude personalisation and cost](#claude-personalisation-and-cost)
@@ -50,17 +55,37 @@ their own account. That keeps your team's LinkedIn accounts safe, and keeps the 
   invents facts. Optional: without an API key, drafts use the template alone and senders add their own line.
 - **Two kinds of outreach:** messages to existing connections, and connection-request notes. Notes have a live
   character counter and are held to LinkedIn's 300-character limit.
+- **Chrome helper extension (optional).** Press Start once. For each lead it opens the profile, clicks Message or
+  Connect → Add a note, types the message, and highlights Send. The sender presses Send, and it records that and
+  opens the next person.
 - **Daily limit per sender** (default 20), enforced by the app.
 - **Follow-up reminders.** Sent messages with no reply after N days (default 5) show up as "follow-up due".
 - **Dashboard** with sent, replied and reply rate per sender, plus a **CSV export** of everything.
 - **Simple to run:** one Python process and one SQLite file. Runs anywhere Docker or Python runs, with light and
   dark mode and a layout that works on phones.
 
+## Before you start: permissions checklist
+
+Sort these out before the first message goes out:
+
+| # | Permission | Who gives it | Why |
+|---|---|---|---|
+| 1 | **Each sender agrees** that their LinkedIn account is used for this campaign | every sender, in writing (an email is fine) | It's their name and reputation on every message. Each person logs in to LinkedIn **themselves**. Never collect or share LinkedIn passwords. |
+| 2 | **Employer approval**, if the accounts are work profiles or the outreach is for a company | manager / marketing / legal | Many companies have rules about outreach from employee profiles. |
+| 3 | **A lawful reason to contact each lead (GDPR)**, if you or your leads are in the EU/UK | you, as the organiser | Usually "legitimate interest" for relevant B2B outreach. Keep a short privacy note ready, contact only relevant people, and delete anyone who asks. |
+| 4 | **LinkedIn's limits and rules** | LinkedIn | About 100–200 connection requests per account per week. Free accounts get only a few personalised connection notes per month. Messaging people you're not connected to needs paid InMail. Browser extensions that act on LinkedIn are against its User Agreement, so read [Use it responsibly](#use-it-responsibly). |
+| 5 | **Chrome's permission prompts** for the helper | each sender, when installing | The helper asks for (a) linkedin.com, to open profiles and type messages, (b) your Outreach Queue app's address, to load drafts and mark them sent, (c) storage, to remember the queue link. Nothing else. |
+| 6 | **Developer mode in Chrome** | each sender (or their IT team on managed laptops) | Needed to install the helper from a folder ("Load unpacked"). Some company laptops block this; ask IT. |
+| 7 | **Sending lead data to Claude** (only with an API key) | you, as the organiser | Names, roles, companies and notes go to Anthropic's API to write the personal sentence. Mention it in your privacy note. |
+| 8 | **A Claude API key with billing** (optional) | whoever owns the Anthropic account | Only needed for AI-written personal lines. See [Claude personalisation and cost](#claude-personalisation-and-cost). |
+
 ## Use it responsibly
 
-- **LinkedIn's User Agreement forbids bots and automated messaging.** This tool is designed so that sending stays
-  manual: a person opens the profile, pastes, and clicks Send. Don't modify it to send automatically. That is what
-  gets accounts restricted.
+- **LinkedIn's User Agreement forbids bots, automated messaging and browser extensions that automate activity on
+  its site.** The web app alone never touches LinkedIn. The Chrome helper clicks and types *for* you but always
+  leaves the final Send to a person, at a human pace. Even so, LinkedIn may detect the extension, and accounts
+  that use it carry some risk of warnings or restrictions. If that risk isn't acceptable, skip the helper and use
+  the plain queue page. Don't modify the helper to press Send automatically.
 - **Keep volumes human.** Around 20 thoughtful messages per person per day is a sensible ceiling. LinkedIn also caps
   weekly connection requests (roughly 100–200 per week, depending on the account).
 - **Personal data.** Your lead list is personal data. If you or your leads are in the EU/UK, GDPR applies: have a
@@ -168,6 +193,50 @@ Open your private link. You'll see up to your daily limit of drafts, then for ea
 
 When someone replies, press **They replied** under *Sent, waiting for a reply*. After a few days without a reply,
 people appear under **Follow-ups due**. Send a short nudge on LinkedIn, then press **I followed up**.
+
+## The Chrome helper
+
+The helper is a small Chrome extension, in the [`extension/`](extension) folder, that removes the clicking. With it,
+a sender's day looks like this:
+
+1. Click the helper icon in Chrome and press **Start**.
+2. If LinkedIn asks you to log in, do it once in that tab. The helper continues by itself.
+3. For each person, the helper opens their profile and:
+   - **Message:** clicks *Message* and types the draft into the chat box.
+   - **Connection request:** clicks *Connect* (looking under *More* if needed), then *Add a note*, and types the note.
+4. A panel in the corner shows who you're on (e.g. *3 of 20*), and LinkedIn's **Send** button is outlined in
+   orange. Read the message, edit it in LinkedIn if you like, and press **Send**.
+5. The helper notices, marks it sent in your queue, and opens the next person. When the daily limit is reached
+   it stops.
+
+The panel also has **Copy message**, **I sent it ✓** (if you sent it by hand), **Skip** and **Pause**. Closing the
+tab pauses too; press Start later to carry on.
+
+### Install it (each sender, once, about 2 minutes)
+
+1. Download the helper: there's a **Download the helper** link on every sender's queue page (or use the
+   `extension` folder from this repository). Unzip it.
+2. In Chrome, go to `chrome://extensions` and switch on **Developer mode** (top right).
+3. Click **Load unpacked** and pick the unzipped `outreach-queue-extension` folder.
+4. Click the puzzle-piece icon in the toolbar and **pin** *Outreach Queue Helper*.
+5. Click the helper icon, paste your **private queue link**, and press **Save**. When Chrome asks to allow access
+   to your Outreach Queue address, click **Allow**.
+
+To update the helper later, replace the folder with the new version and press the ↻ reload icon on its card in
+`chrome://extensions`.
+
+### Good to know
+
+- **It never clicks Send.** It only fills in the message. A closed dialog or deleted text is never counted as sent.
+- **Works with LinkedIn in English or German.** It finds buttons by their labels. For other languages, switch
+  LinkedIn to English (*Settings → Account preferences → Language*).
+- **LinkedIn changes its page often.** If the helper can't find a button, the panel says so. Use **Copy message**,
+  send by hand, then press **I sent it ✓**. Please open an issue so the labels can be updated.
+- **"Add a note" missing?** Free LinkedIn accounts get only a few personalised connection notes per month. The panel
+  then lets you send without a note, or skip.
+- **No Message button?** You're probably not connected to that person yet. Change their `type` to `connection`.
+- **Your app must be reachable over HTTPS** (or `localhost`) for the helper to talk to it. See
+  [Sharing it with your team](#sharing-it-with-your-team-hosting).
 
 ## Lead CSV format
 
@@ -296,10 +365,12 @@ The project is deliberately small, with no build step and no JavaScript framewor
 | `personalize.py` | Template filling and the Claude call, run in a background thread |
 | `templates/` | Jinja HTML pages |
 | `static/` | CSS, a little vanilla JS, sample CSV |
+| `extension/` | The Chrome helper (Manifest V3): `background.js` runs the queue, `linkedin.js` fills in LinkedIn, `popup.*` handles setup |
 | `tests/` | pytest suite (no real API calls) |
 
-Contributions are welcome. Please keep the core principle: **a human sends every message**. Pull requests that
-add automated sending, browser automation of LinkedIn, or scraping won't be accepted.
+Contributions are welcome, especially updated button labels when LinkedIn changes its page. Please keep the core
+principle: **a human presses Send on every message**. Pull requests that send automatically, add hidden delays or
+other tricks to avoid LinkedIn's detection, or scrape profiles won't be accepted.
 
 ## License
 

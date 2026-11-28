@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Outreach Queue Helper",
+  "version": "1.0.0",
+  "description": "Opens each lead from your Outreach Queue on LinkedIn and types the message in. You review it and press Send.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://www.linkedin.com/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Outreach Queue Helper" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.linkedin.com/*"],
+      "js": ["linkedin.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

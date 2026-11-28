@@ -13,6 +13,7 @@ import hmac
 import io
 import os
 import secrets
+import zipfile
 
 from dotenv import load_dotenv
 
@@ -317,6 +318,46 @@ def register_routes(app):
             awaiting=db.sender_awaiting_reply(sender["id"]),
             followup_days=FOLLOWUP_DAYS,
         )
+
+    @app.route("/s/<token>/api/queue")
+    def queue_api(token):
+        """Today's drafts as JSON, for the Chrome helper extension."""
+        sender = sender_or_404(token)
+        done_today = db.sent_today(sender["id"])
+        remaining = max(0, sender["daily_cap"] - done_today)
+        drafts = db.sender_queue(sender["id"])[:remaining]
+        return jsonify(
+            sender=sender["name"],
+            daily_cap=sender["daily_cap"],
+            sent_today=done_today,
+            remaining=remaining,
+            drafts=[
+                {
+                    "id": m["id"],
+                    "first_name": m["first_name"],
+                    "last_name": m["last_name"],
+                    "company": m["company"],
+                    "role": m["role"],
+                    "profile_url": m["profile_url"],
+                    "kind": m["kind"],
+                    "body": m["body"],
+                }
+                for m in drafts
+            ],
+        )
+
+    @app.route("/extension.zip")
+    def extension_zip():
+        """The Chrome helper extension, zipped, so senders can install it without GitHub."""
+        ext_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "extension")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            for root, _, files in os.walk(ext_dir):
+                for name in sorted(files):
+                    path = os.path.join(root, name)
+                    zf.write(path, os.path.join("outreach-queue-extension", os.path.relpath(path, ext_dir)))
+        return Response(buf.getvalue(), mimetype="application/zip",
+                        headers={"Content-Disposition": "attachment; filename=outreach-queue-extension.zip"})
 
     @app.route("/s/<token>/m/<int:message_id>", methods=["POST"])
     def queue_action(token, message_id):
