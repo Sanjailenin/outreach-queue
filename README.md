@@ -55,8 +55,9 @@ their own account. That keeps the messages human and the risk to your team's acc
   invents facts. Optional: without an API key, drafts use the template alone and senders add their own line.
 - **Two kinds of outreach:** messages to existing connections, and connection-request notes. Notes have a live
   character counter and are held to LinkedIn's 300-character limit.
-- **Chrome helper extension (optional).** Press Start once. For each lead it opens the profile, clicks Message or
-  Connect → Add a note, types the message, and highlights Send. The sender presses Send, and it records that and
+- **Chrome helper extension (optional).** Press Start once. For each lead it opens the profile, **works out whether
+  you're already connected**, then clicks Message (connected) or Connect → Add a note (not connected), types the
+  right text, and highlights Send. The sender presses Send, and it records that and
   opens the next person.
 - **Daily limit per sender** (default 20), enforced by the app.
 - **Follow-up reminders.** Sent messages with no reply after N days (default 5) show up as "follow-up due".
@@ -201,9 +202,16 @@ a sender's day looks like this:
 
 1. Click the helper icon in Chrome and press **Start**.
 2. If LinkedIn asks you to log in, do it once in that tab. The helper continues by itself.
-3. For each person, the helper opens their profile and:
-   - **Message:** clicks *Message* and types the draft into the chat box.
-   - **Connection request:** clicks *Connect* (looking under *More* if needed), then *Add a note*, and types the note.
+3. For each person, the helper opens their profile, **checks whether you're already connected**, and picks the
+   right action by itself:
+   - **Already connected** (a *1st* badge, or *Message* with no *Connect*): clicks *Message* and types the message
+     into the chat box.
+   - **Not connected** (a *2nd*/*3rd* badge, or a *Connect* button, also under *More*): clicks *Connect* →
+     *Add a note* and types the short note.
+   - **Request already pending:** says so, and you press *Skip*.
+
+   The panel shows what it found, e.g. *✓ Already connected (1st-degree connection) → message*. The `type` column
+   in your CSV is only a fallback for when it can't tell.
 4. A panel in the corner shows who you're on (e.g. *3 of 20*), and LinkedIn's **Send** button is outlined in
    orange. Read the message, edit it in LinkedIn if you like, and press **Send**.
 5. The helper notices, marks it sent in your queue, and opens the next person. When the daily limit is reached
@@ -234,7 +242,9 @@ To update the helper later, replace the folder with the new version and press th
   send by hand, then press **I sent it ✓**. Please open an issue so the labels can be updated.
 - **"Add a note" missing?** Free LinkedIn accounts get only a few personalised connection notes per month. The panel
   then lets you send without a note, or skip.
-- **No Message button?** You're probably not connected to that person yet. Change their `type` to `connection`.
+- **Two texts per person.** Because the helper decides on the spot, each lead gets both a message (from your
+  message template) and a note (from your connection template). Keep the connection template short, under 300
+  characters once filled in. The app records which one was actually sent.
 - **Your app must be reachable over HTTPS** (or `localhost`) for the helper to talk to it. See
   [Sharing it with your team](#sharing-it-with-your-team-hosting).
 
@@ -251,7 +261,7 @@ A CSV file with a header row. Column names are flexible (case doesn't matter):
 | `company` | `organization`, `company_name` | recommended | `Northwind Analytics` |
 | `role` | `title`, `job_title`, `position`, `headline` | recommended | `Head of Growth` |
 | `notes` | `context`, `personalization` | helps a lot | `Spoke on a panel about onboarding` |
-| `type` | `kind` | | `message` (already connected, the default) or `connection` (new request) |
+| `type` | `kind` | optional | `message` (already connected, the default) or `connection` (new request). With the Chrome helper this is only a fallback: it checks on LinkedIn itself. |
 
 Rows without a LinkedIn URL are skipped, and so are people already in the list. Excel users: **File → Save As →
 CSV UTF-8**.

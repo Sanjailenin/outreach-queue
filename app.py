@@ -172,6 +172,8 @@ def register_routes(app):
             value = request.form.get(f"template_{kind}")
             if value:
                 chosen[kind] = int(value)
+        for kind, template_id in chosen.items():
+            db.set_setting(f"template_{kind}", str(template_id))  # remembered for the helper's alternate text
         queued = db.queue_drafts(chosen)
         personalize.start_worker()
         flash(f"Writing {queued} drafts. This page updates as they finish." if queued else "No new leads to write drafts for.", "ok")
@@ -326,24 +328,42 @@ def register_routes(app):
         done_today = db.sent_today(sender["id"])
         remaining = max(0, sender["daily_cap"] - done_today)
         drafts = db.sender_queue(sender["id"])[:remaining]
+
+        # The helper checks on LinkedIn whether you're already connected, so it needs both texts:
+        # the draft as written (for the lead's type) and the same lead filled into the other template.
+        def alternate_text(m, other_kind):
+            template_id = db.get_setting(f"template_{other_kind}")
+            template = db.get_template(int(template_id)) if template_id else None
+            if template is None or template["kind"] != other_kind:
+                template = next((t for t in db.list_templates() if t["kind"] == other_kind), None)
+            return personalize.fill_template(template["body"], m, m["custom_line"]) if template else ""
+
+        def texts(m):
+            if m["kind"] == "connection":
+                return alternate_text(m, "message") or m["body"], m["body"]
+            return m["body"], alternate_text(m, "connection")
+
+        items = []
+        for m in drafts:
+            message_text, note_text = texts(m)
+            items.append({
+                "id": m["id"],
+                "first_name": m["first_name"],
+                "last_name": m["last_name"],
+                "company": m["company"],
+                "role": m["role"],
+                "profile_url": m["profile_url"],
+                "kind": m["kind"],
+                "body": m["body"],
+                "message_text": message_text,
+                "note_text": note_text,
+            })
         return jsonify(
             sender=sender["name"],
             daily_cap=sender["daily_cap"],
             sent_today=done_today,
             remaining=remaining,
-            drafts=[
-                {
-                    "id": m["id"],
-                    "first_name": m["first_name"],
-                    "last_name": m["last_name"],
-                    "company": m["company"],
-                    "role": m["role"],
-                    "profile_url": m["profile_url"],
-                    "kind": m["kind"],
-                    "body": m["body"],
-                }
-                for m in drafts
-            ],
+            drafts=items,
         )
 
     @app.route("/extension.zip")
@@ -375,6 +395,9 @@ def register_routes(app):
             if db.sent_today(sender["id"]) >= sender["daily_cap"]:
                 return jsonify(ok=False, error="Daily limit reached. Come back tomorrow."), 429
             db.update_message(message_id, status="sent", sent_at=db.now())
+            # The helper reports what it actually sent after checking the profile.
+            if data.get("kind") in ("message", "connection"):
+                db.set_lead_kind(msg["lead_id"], data["kind"])
         elif action == "skip" and msg["status"] == "draft":
             db.update_message(message_id, status="skipped")
         elif action == "replied" and msg["status"] == "sent":

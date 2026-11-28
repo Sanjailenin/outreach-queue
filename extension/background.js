@@ -167,7 +167,11 @@ async function handle(msg, sender) {
       if (!lead || lead.id !== msg.id) return { ok: false, error: "Out of step. Press Start again." };
       try {
         if (msg.type === "sent") {
-          await recordAction(lead.id, { action: "sent", ...(msg.body ? { body: msg.body } : {}) });
+          await recordAction(lead.id, {
+            action: "sent",
+            ...(msg.body ? { body: msg.body } : {}),
+            ...(msg.kind ? { kind: msg.kind } : {}),
+          });
         } else {
           await recordAction(lead.id, { action: "skip" });
         }

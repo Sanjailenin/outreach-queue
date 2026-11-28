@@ -189,6 +189,18 @@ def test_end_to_end_flow(client):
     assert {d["kind"] for d in api["drafts"]} <= {"message", "connection"}
     assert all(d["profile_url"].startswith("https://www.linkedin.com/in/") for d in api["drafts"])
     assert client.get("/s/not-a-real-token/api/queue").status_code == 404
+    # every draft carries both texts, so the helper can switch after checking the profile
+    templates_by_kind = {t["kind"]: t["body"] for t in db.list_templates()}
+    for d in api["drafts"]:
+        assert d["message_text"] and d["note_text"] and d["message_text"] != d["note_text"]
+        own = d["message_text"] if d["kind"] == "message" else d["note_text"]
+        assert own == d["body"]
+    one = api["drafts"][0]
+    other_kind = "connection" if one["kind"] == "message" else "message"
+    assert client.post(f"/s/{ben['token']}/m/{one['id']}", json={"action": "sent", "kind": other_kind}).json["ok"]
+    assert {l["id"]: l["kind"] for l in db.list_leads()}[
+        db.get_message_for_sender(one["id"], ben["id"])["lead_id"]] == other_kind
+    assert templates_by_kind  # sanity
     # Anna is at her cap, so the extension gets nothing to do
     assert client.get(f"/s/{anna['token']}/api/queue").json["drafts"] == []
 

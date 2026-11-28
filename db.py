@@ -275,6 +275,12 @@ def reassign_lead(lead_id, sender_id):
         conn.execute("UPDATE leads SET sender_id = ? WHERE id = ?", (sender_id or None, lead_id))
 
 
+def set_lead_kind(lead_id, kind):
+    if kind in ("message", "connection"):
+        with connect() as conn:
+            conn.execute("UPDATE leads SET kind = ? WHERE id = ?", (kind, lead_id))
+
+
 def delete_lead(lead_id):
     with connect() as conn:
         conn.execute("DELETE FROM leads WHERE id = ?", (lead_id,))
@@ -385,7 +391,7 @@ def failed_messages(limit=20):
 
 
 MESSAGE_SELECT = """
-    SELECT m.*, l.first_name, l.last_name, l.company, l.role, l.profile_url, l.kind, l.sender_id
+    SELECT m.*, l.first_name, l.last_name, l.company, l.role, l.profile_url, l.kind, l.sender_id, l.notes
     FROM messages m JOIN leads l ON l.id = m.lead_id
 """
 
