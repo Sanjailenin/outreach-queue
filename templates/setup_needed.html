@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Setup needed · Outreach Queue{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>One setting is missing</h1>
+  <p>Set <code>ADMIN_PASSWORD</code> in your <code>.env</code> file, then restart the app.</p>
+  <pre>ADMIN_PASSWORD=choose-a-long-password</pre>
+  <p class="muted">See the README section “Configure”.</p>
+</section>
+{% endblock %}

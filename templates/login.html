@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Log in · Outreach Queue{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Admin log in</h1>
+  <form method="post">
+    <label>Password <input type="password" name="password" autofocus required></label>
+    <button class="primary">Log in</button>
+  </form>
+  <p class="muted">Senders don't need this. They use the private link the admin sends them.</p>
+</section>
+{% endblock %}

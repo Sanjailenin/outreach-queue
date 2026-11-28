@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% set hide_nav = true %}
+{% block title %}{{ sender.name }}'s queue · Outreach Queue{% endblock %}
+{% block content %}
+<div class="row spread">
+  <h1>Hi {{ sender.name }} 👋</h1>
+  <div class="pill"><b id="done-today">{{ done_today }}</b> sent today · limit {{ sender.daily_cap }}</div>
+</div>
+
+<section class="card how">
+  <b>How it works:</b> read the draft and edit it if you like → <b>Copy &amp; open profile</b> → on LinkedIn, click
+  <em>Message</em> (or <em>Connect → Add a note</em> for connection requests), paste, and send → come back and press
+  <b>Mark sent</b>.
+</section>
+
+{% if remaining == 0 %}
+  <section class="card done">You've hit today's limit of {{ sender.daily_cap }}. Nice work. More tomorrow.</section>
+{% elif not drafts %}
+  <section class="card done">Nothing waiting right now. Your admin will add more.</section>
+{% else %}
+  <p class="muted">Showing {{ drafts|length }} of {{ waiting_total }} waiting drafts (today's limit).</p>
+{% endif %}
+
+<div id="queue" data-base="{{ url_for('queue', token=token) }}">
+{% for m in drafts %}
+  <article class="card draft" data-id="{{ m.id }}" data-url="{{ m.profile_url }}">
+    <div class="row spread">
+      <div>
+        <h3>{{ m.first_name }} {{ m.last_name }}</h3>
+        <div class="muted">{{ m.role }}{% if m.role and m.company %} · {% endif %}{{ m.company }}</div>
+      </div>
+      <span class="badge {{ 'kind-connection' if m.kind == 'connection' }}">
+        {{ 'Connection request note' if m.kind == 'connection' else 'Message' }}
+      </span>
+    </div>
+    <textarea class="body counted" rows="{{ 4 if m.kind == 'connection' else 8 }}"
+              data-limit="{{ CONNECTION_NOTE_LIMIT if m.kind == 'connection' else 0 }}">{{ m.body }}</textarea>
+    <div class="row spread wrap">
+      <span class="muted counter"></span>
+      <span class="actions">
+        <button class="primary act-open">Copy &amp; open profile</button>
+        <button class="act-sent">Mark sent</button>
+        <button class="link act-skip">Skip</button>
+      </span>
+    </div>
+  </article>
+{% endfor %}
+</div>
+
+{% if followups %}
+<section class="card">
+  <h2>Follow-ups due</h2>
+  <p class="muted">You messaged these people over {{ followup_days }} days ago and no reply is marked yet. A short, friendly
+    nudge often works. Mark replies too, so the numbers stay right.</p>
+  {% for m in followups %}
+  <div class="followup row spread wrap" data-id="{{ m.id }}">
+    <span><a href="{{ m.profile_url }}" target="_blank" rel="noopener noreferrer">{{ m.first_name }} {{ m.last_name }}</a>
+      <span class="muted">· sent {{ m.sent_at[:10] }}</span></span>
+    <span>
+      <button class="small act-replied">They replied</button>
+      <button class="small act-followed">I followed up</button>
+    </span>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if awaiting %}
+<section class="card">
+  <details>
+    <summary>Sent, waiting for a reply ({{ awaiting|length }})</summary>
+    {% for m in awaiting %}
+    <div class="followup row spread wrap" data-id="{{ m.id }}">
+      <span><a href="{{ m.profile_url }}" target="_blank" rel="noopener noreferrer">{{ m.first_name }} {{ m.last_name }}</a>
+        <span class="muted">· sent {{ m.sent_at[:10] }}</span></span>
+      <button class="small act-replied">They replied</button>
+    </div>
+    {% endfor %}
+  </details>
+</section>
+{% endif %}
+
+<p class="muted small-print">This page never logs in to LinkedIn or sends anything for you. Keep this link private.</p>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Templates · Outreach Queue{% endblock %}
+{% block content %}
+<h1>Templates</h1>
+<p class="muted">Placeholders: <code>{first_name}</code> <code>{last_name}</code> <code>{company}</code> <code>{role}</code>
+  and <code>{custom_line}</code>, the one sentence Claude writes for each person. Connection-request notes must stay
+  under {{ CONNECTION_NOTE_LIMIT }} characters, so keep those templates short.</p>
+
+{% for t in templates %}
+<section class="card">
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="id" value="{{ t.id }}">
+    <div class="row wrap">
+      <label class="grow">Name <input name="name" value="{{ t.name }}"></label>
+      <label>Used for
+        <select name="kind">
+          <option value="message" {{ 'selected' if t.kind == 'message' }}>Existing connections (message)</option>
+          <option value="connection" {{ 'selected' if t.kind == 'connection' }}>New connection requests (note)</option>
+        </select>
+      </label>
+    </div>
+    <label>Text <textarea name="body" rows="7" class="counted" data-limit="{{ CONNECTION_NOTE_LIMIT if t.kind == 'connection' else 0 }}">{{ t.body }}</textarea></label>
+    <div class="row spread">
+      <span class="muted counter"></span>
+      <span>
+        <button name="action" value="save" class="primary">Save</button>
+        <button name="action" value="delete" class="danger" onclick="return confirm('Delete this template?')">Delete</button>
+      </span>
+    </div>
+  </form>
+</section>
+{% endfor %}
+
+<section class="card">
+  <h2>New template</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="row wrap">
+      <label class="grow">Name <input name="name" placeholder="e.g. Event follow-up"></label>
+      <label>Used for
+        <select name="kind">
+          <option value="message">Existing connections (message)</option>
+          <option value="connection">New connection requests (note)</option>
+        </select>
+      </label>
+    </div>
+    <label>Text <textarea name="body" rows="6" placeholder="Hi {first_name},&#10;&#10;{custom_line}&#10;&#10;…"></textarea></label>
+    <button class="primary" name="action" value="save">Add template</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

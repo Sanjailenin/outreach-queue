@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Outreach Queue{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+{% if not stats %}
+<section class="card steps">
+  <h2>Get started in 4 steps</h2>
+  <ol>
+    <li><a href="{{ url_for('senders') }}">Add your senders</a>: the people whose LinkedIn accounts send the messages.</li>
+    <li><a href="{{ url_for('leads') }}">Import your leads</a> from a CSV. They're split evenly between senders.</li>
+    <li><a href="{{ url_for('templates') }}">Edit your templates</a>.</li>
+    <li>Come back here and press <b>Write drafts</b>. Then send each sender their private link.</li>
+  </ol>
+</section>
+{% endif %}
+
+<section class="tiles">
+  <div class="tile"><span class="num">{{ counts.leads }}</span><span>leads</span></div>
+  <div class="tile"><span class="num">{{ counts.get('draft', 0) }}</span><span>ready to send</span></div>
+  <div class="tile"><span class="num">{{ counts.get('sent', 0) + counts.get('replied', 0) }}</span><span>sent</span></div>
+  <div class="tile"><span class="num">{{ counts.get('replied', 0) }}</span><span>replied</span></div>
+  <div class="tile"><span class="num">{{ followups|length }}</span><span>follow-ups due</span></div>
+</section>
+
+<section class="card">
+  <h2>Write drafts</h2>
+  {% if api_key %}
+    <p class="muted">Claude ({{ model }}) writes one personal line per lead and drops it into your template.</p>
+  {% else %}
+    <p class="warn">No <code>ANTHROPIC_API_KEY</code> set: drafts are made from the template only, with the
+      <code>{custom_line}</code> left empty. Senders can add a personal line in their queue before sending.</p>
+  {% endif %}
+
+  {% set queued = counts.get('queued', 0) + counts.get('generating', 0) %}
+  <div id="progress" class="progress {{ 'hidden' if not queued }}" data-url="{{ url_for('progress') }}">
+    Writing drafts… <b id="queued-count">{{ queued }}</b> left.
+  </div>
+
+  <form method="post" action="{{ url_for('generate') }}" class="row wrap">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Template for existing connections
+      <select name="template_message">
+        {% for t in templates if t.kind == 'message' %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Template for connection requests
+      <select name="template_connection">
+        {% for t in templates if t.kind == 'connection' %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="primary" {{ 'disabled' if not counts.no_message }}>
+      Write drafts for {{ counts.no_message }} new lead{{ '' if counts.no_message == 1 else 's' }}
+    </button>
+  </form>
+  {% if counts.unassigned %}
+    <p class="warn">{{ counts.unassigned }} leads have no sender yet and are skipped. <a href="{{ url_for('senders') }}">Add a sender</a> first.</p>
+  {% endif %}
+
+  {% if failed %}
+  <details class="failed">
+    <summary>{{ counts.get('failed', 0) }} drafts failed</summary>
+    <ul>{% for f in failed %}<li>{{ f.first_name }} {{ f.last_name }}: <code>{{ f.error }}</code></li>{% endfor %}</ul>
+    <form method="post" action="{{ url_for('retry_failed') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button>Retry failed drafts</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+
+{% if stats %}
+<section class="card">
+  <h2>Senders</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Sender</th><th>Leads</th><th>Ready</th><th>Sent today</th><th>Sent</th><th>Replied</th><th>Reply rate</th><th>Private link</th></tr></thead>
+    <tbody>
+    {% for s in stats %}
+      <tr class="{{ 'inactive' if not s.active }}">
+        <td>{{ s.name }}{% if not s.active %} <span class="badge">paused</span>{% endif %}</td>
+        <td>{{ s.assigned }}</td>
+        <td>{{ s.drafts or 0 }}</td>
+        <td>{{ s.sent_today or 0 }} / {{ s.daily_cap }}</td>
+        <td>{{ s.sent or 0 }}</td>
+        <td>{{ s.replied or 0 }}</td>
+        <td>{{ ((s.replied or 0) * 100 / s.sent)|round|int ~ '%' if s.sent else '–' }}</td>
+        <td><button class="small copy-link" data-link="{{ url_for('queue', token=s.token, _external=True) }}">Copy link</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p><a class="button" href="{{ url_for('export_csv') }}">Download everything as CSV</a></p>
+</section>
+{% endif %}
+
+{% if followups %}
+<section class="card">
+  <h2>Follow-ups due</h2>
+  <p class="muted">Sent more than {{ followup_days }} days ago with no reply marked. Senders see these in their own queue.</p>
+  <ul class="plain">
+    {% for f in followups %}
+      <li>{{ f.first_name }} {{ f.last_name }} ({{ f.company }}), sent {{ f.sent_at[:10] }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}
