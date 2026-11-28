@@ -112,6 +112,10 @@ def init_db():
                 "INSERT INTO templates (name, kind, body, created_at) VALUES (?, ?, ?, ?)",
                 [(n, k, b, now()) for n, k, b in DEFAULT_TEMPLATES],
             )
+        # Upgrade older databases: the "send" column from the CSV (yes = send, no = hold back).
+        lead_cols = {r["name"] for r in conn.execute("PRAGMA table_info(leads)")}
+        if "on_hold" not in lead_cols:
+            conn.execute("ALTER TABLE leads ADD COLUMN on_hold INTEGER NOT NULL DEFAULT 0")
         # Anything left "queued" by a crash or restart goes back to the generator.
         conn.execute("UPDATE messages SET status = 'queued' WHERE status = 'generating'")
 
@@ -223,27 +227,44 @@ def least_loaded_sender(conn):
 
 
 def add_leads(rows):
-    """Insert parsed lead dicts. Returns (added, duplicates, invalid)."""
-    added = duplicates = invalid = 0
+    """Insert parsed lead dicts. Returns (added, duplicates, invalid, updated).
+
+    A row's "send" value (True / False / None) sets whether the lead is held back.
+    For someone already in the list, an explicit yes/no updates their send setting ("updated").
+    """
+    added = duplicates = invalid = updated = 0
     with connect() as conn:
         for r in rows:
             url = normalize_url(r.get("profile_url"))
             if not url or "linkedin.com/" not in url:
                 invalid += 1
                 continue
-            if conn.execute("SELECT 1 FROM leads WHERE profile_url = ?", (url,)).fetchone():
-                duplicates += 1
+            send = r.get("send")
+            existing = conn.execute("SELECT id, on_hold FROM leads WHERE profile_url = ?", (url,)).fetchone()
+            if existing:
+                want_hold = 0 if send else 1
+                if send is not None and existing["on_hold"] != want_hold:
+                    conn.execute("UPDATE leads SET on_hold = ? WHERE id = ?", (want_hold, existing["id"]))
+                    updated += 1
+                else:
+                    duplicates += 1
                 continue
             conn.execute(
-                """INSERT INTO leads (first_name, last_name, company, role, profile_url, notes, kind, sender_id, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO leads (first_name, last_name, company, role, profile_url, notes, kind, sender_id, on_hold, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     r.get("first_name", ""), r.get("last_name", ""), r.get("company", ""), r.get("role", ""),
-                    url, r.get("notes", ""), r.get("kind", "message"), least_loaded_sender(conn), now(),
+                    url, r.get("notes", ""), r.get("kind", "message"), least_loaded_sender(conn),
+                    0 if send is None or send else 1, now(),
                 ),
             )
             added += 1
-    return added, duplicates, invalid
+    return added, duplicates, invalid, updated
+
+
+def set_hold(lead_id, on_hold):
+    with connect() as conn:
+        conn.execute("UPDATE leads SET on_hold = ? WHERE id = ?", (1 if on_hold else 0, lead_id))
 
 
 def assign_unassigned():
@@ -322,7 +343,7 @@ def queue_drafts(template_by_kind):
     with connect() as conn:
         leads = conn.execute(
             """SELECT l.id, l.kind FROM leads l LEFT JOIN messages m ON m.lead_id = l.id
-               WHERE m.id IS NULL AND l.sender_id IS NOT NULL"""
+               WHERE m.id IS NULL AND l.sender_id IS NOT NULL AND l.on_hold = 0"""
         ).fetchall()
         count = 0
         for lead in leads:
@@ -376,8 +397,9 @@ def status_counts():
         counts["leads"] = conn.execute("SELECT COUNT(*) FROM leads").fetchone()[0]
         counts["unassigned"] = conn.execute("SELECT COUNT(*) FROM leads WHERE sender_id IS NULL").fetchone()[0]
         counts["no_message"] = conn.execute(
-            "SELECT COUNT(*) FROM leads l LEFT JOIN messages m ON m.lead_id = l.id WHERE m.id IS NULL"
+            "SELECT COUNT(*) FROM leads l LEFT JOIN messages m ON m.lead_id = l.id WHERE m.id IS NULL AND l.on_hold = 0"
         ).fetchone()[0]
+        counts["on_hold"] = conn.execute("SELECT COUNT(*) FROM leads WHERE on_hold = 1").fetchone()[0]
         return counts
 
 
@@ -407,7 +429,7 @@ def sent_today(sender_id):
 def sender_queue(sender_id):
     with connect() as conn:
         return conn.execute(
-            MESSAGE_SELECT + " WHERE l.sender_id = ? AND m.status = 'draft' ORDER BY m.id", (sender_id,)
+            MESSAGE_SELECT + " WHERE l.sender_id = ? AND m.status = 'draft' AND l.on_hold = 0 ORDER BY m.id", (sender_id,)
         ).fetchall()
 
 

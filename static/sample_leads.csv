@@ -1,5 +1,5 @@
-first_name,last_name,company,role,profile_url,notes,type
-Maya,Example,Northwind Analytics,Head of Growth,https://www.linkedin.com/in/maya-example-000001,Spoke on a panel about B2B onboarding,message
-Jonas,Sample,Contoso Logistics,VP Operations,https://www.linkedin.com/in/jonas-sample-000002,Company is expanding to three new cities,connection
-Priya,Placeholder,Fabrikam Health,Product Manager,https://www.linkedin.com/in/priya-placeholder-000003,,message
-Luca,Demo,Tailspin Studios,Founder,https://www.linkedin.com/in/luca-demo-000004,We met briefly at a startup meetup in Berlin,connection
+first_name,last_name,company,role,profile_url,notes,type,send
+Maya,Example,Northwind Analytics,Head of Growth,https://www.linkedin.com/in/maya-example-000001,Spoke on a panel about B2B onboarding,message,yes
+Jonas,Sample,Contoso Logistics,VP Operations,https://www.linkedin.com/in/jonas-sample-000002,Company is expanding to three new cities,connection,yes
+Priya,Placeholder,Fabrikam Health,Product Manager,https://www.linkedin.com/in/priya-placeholder-000003,,,no
+Luca,Demo,Tailspin Studios,Founder,https://www.linkedin.com/in/luca-demo-000004,We met briefly at a startup meetup in Berlin,connection,

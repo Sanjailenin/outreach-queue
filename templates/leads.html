@@ -7,8 +7,10 @@
   <h2>Import leads</h2>
   <p class="muted">A CSV with a header row. Required: a LinkedIn profile URL. Recommended: <code>first_name</code>,
     <code>last_name</code>, <code>company</code>, <code>role</code>, <code>notes</code> (anything that helps personalise),
-    and <code>type</code> (<code>message</code> for people already connected, <code>connection</code> for new connection
-    requests). Duplicates are skipped. New leads are split evenly between active senders.
+    <code>type</code> (<code>message</code> for people already connected, <code>connection</code> for new connection
+    requests; the Chrome helper checks this itself) and <code>send</code> (<code>yes</code> to send, <code>no</code> to
+    hold back; empty means yes). Duplicates are skipped, but importing someone again with a different
+    <code>send</code> value updates them. New leads are split evenly between active senders.
     <a href="{{ url_for('static', filename='sample_leads.csv') }}">Download a sample CSV</a>.</p>
   <form method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -32,13 +34,25 @@
   {% if leads %}
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Name</th><th>Role · Company</th><th>Type</th><th>Status</th><th>Sender</th><th></th></tr></thead>
+    <thead><tr><th>Name</th><th>Role · Company</th><th>Type</th><th>Send</th><th>Status</th><th>Sender</th><th></th></tr></thead>
     <tbody>
     {% for l in leads %}
       <tr>
         <td><a href="{{ l.profile_url }}" target="_blank" rel="noopener noreferrer">{{ l.first_name }} {{ l.last_name }}</a></td>
         <td>{{ l.role }}{% if l.role and l.company %} · {% endif %}{{ l.company }}</td>
         <td>{{ 'Connection request' if l.kind == 'connection' else 'Message' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('lead_update', lead_id=l.id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            {% if l.on_hold %}
+              <span class="badge status-failed">on hold</span>
+              <button class="small" name="action" value="release">Send it</button>
+            {% else %}
+              <span class="badge status-sent">yes</span>
+              {% if l.status in (None, 'queued', 'draft', 'failed') %}<button class="small" name="action" value="hold">Hold</button>{% endif %}
+            {% endif %}
+          </form>
+        </td>
         <td><span class="badge status-{{ l.status or 'none' }}">{{ l.status or 'no draft' }}</span></td>
         <td>
           <form method="post" action="{{ url_for('lead_update', lead_id=l.id) }}">

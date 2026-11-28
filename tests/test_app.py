@@ -73,12 +73,44 @@ def test_normalize_url():
 def test_csv_import_dedupes_and_balances():
     db.add_sender("A")
     db.add_sender("B")
-    added, dupes, invalid = db.add_leads(app_module.parse_leads_csv(SAMPLE_CSV))
-    assert (added, dupes, invalid) == (4, 1, 1)
+    added, dupes, invalid, updated = db.add_leads(app_module.parse_leads_csv(SAMPLE_CSV))
+    assert (added, dupes, invalid, updated) == (4, 1, 1, 0)
     per_sender = [s["assigned"] for s in db.sender_stats()]
     assert per_sender == [2, 2]
     kinds = {l["first_name"]: l["kind"] for l in db.list_leads()}
     assert kinds["Jonas"] == "connection" and kinds["Maya"] == "message"
+
+
+def test_send_column_holds_and_releases():
+    db.add_sender("A")
+    csv_text = (
+        "first_name,profile_url,send\n"
+        "Yes,https://www.linkedin.com/in/yes-1,yes\n"
+        "No,https://www.linkedin.com/in/no-2,no\n"
+        "Empty,https://www.linkedin.com/in/empty-3,\n"
+    )
+    rows = app_module.parse_leads_csv(csv_text)
+    assert [r["send"] for r in rows] == [True, False, None]
+    db.add_leads(rows)
+    holds = {l["first_name"]: l["on_hold"] for l in db.list_leads()}
+    assert holds == {"Yes": 0, "No": 1, "Empty": 0}
+
+    templates = {t["kind"]: t["id"] for t in db.list_templates()}
+    assert db.queue_drafts(templates) == 2  # the held lead gets no draft
+
+    # Re-importing with send = yes releases the held lead; an unchanged row is just a duplicate.
+    added, dupes, invalid, updated = db.add_leads(app_module.parse_leads_csv(
+        "first_name,profile_url,send\nNo,https://www.linkedin.com/in/no-2,yes\nYes,https://www.linkedin.com/in/yes-1,yes\n"))
+    assert (added, dupes, invalid, updated) == (0, 1, 0, 1)
+    assert db.queue_drafts(templates) == 1
+
+    # Holding a lead with a draft removes it from the sender's queue.
+    sender = db.list_senders()[0]
+    yes_lead = next(l for l in db.list_leads() if l["first_name"] == "Yes")
+    db.set_hold(yes_lead["id"], True)
+    personalize.start_worker()
+    wait_for_worker()
+    assert "Yes" not in {m["first_name"] for m in db.sender_queue(sender["id"])}
 
 
 def test_csv_full_name_column():

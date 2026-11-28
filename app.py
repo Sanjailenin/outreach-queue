@@ -77,7 +77,21 @@ HEADER_ALIASES = {
     "profile_url": ["profile_url", "linkedin_url", "linkedin", "url", "profile", "linkedin profile", "profile url"],
     "notes": ["notes", "note", "context", "personalization", "personalisation"],
     "kind": ["type", "kind", "connection"],
+    "send": ["send", "send?", "approved", "include", "go"],
 }
+
+SEND_YES = {"yes", "y", "true", "1", "send", "x", "ja", "ok", "go"}
+SEND_NO = {"no", "n", "false", "0", "hold", "skip", "nein", "later", "dont", "don't"}
+
+
+def parse_send(value):
+    """yes/no from the CSV's send column. Empty or unknown means "not specified" (None)."""
+    v = (value or "").strip().lower()
+    if v in SEND_YES:
+        return True
+    if v in SEND_NO:
+        return False
+    return None
 
 
 def parse_leads_csv(text):
@@ -108,6 +122,7 @@ def parse_leads_csv(text):
                 "profile_url": pick(row, "profile_url"),
                 "notes": pick(row, "notes"),
                 "kind": kind,
+                "send": parse_send(pick(row, "send")),
             }
         )
     return leads
@@ -248,13 +263,19 @@ def register_routes(app):
             if not text.strip():
                 flash("Choose a CSV file or paste CSV text.", "error")
             else:
-                added, dupes, invalid = db.add_leads(parse_leads_csv(text))
+                rows = parse_leads_csv(text)
+                added, dupes, invalid, updated = db.add_leads(rows)
+                held = sum(1 for r in rows if r["send"] is False)
                 msg = f"Imported {added} leads."
+                if held:
+                    msg += f" {held} marked send = no are held back."
+                if updated:
+                    msg += f" Updated the send setting of {updated} people already in the list."
                 if dupes:
                     msg += f" Skipped {dupes} already in the list."
                 if invalid:
                     msg += f" Skipped {invalid} rows without a LinkedIn profile URL."
-                flash(msg, "ok" if added else "error")
+                flash(msg, "ok" if added or updated else "error")
             return redirect(url_for("leads"))
         return render_template("leads.html", leads=db.list_leads(), senders=db.list_senders(active_only=True))
 
@@ -268,8 +289,11 @@ def register_routes(app):
     @app.route("/leads/<int:lead_id>", methods=["POST"])
     @admin_required
     def lead_update(lead_id):
-        if request.form.get("action") == "delete":
+        action = request.form.get("action")
+        if action == "delete":
             db.delete_lead(lead_id)
+        elif action in ("hold", "release"):
+            db.set_hold(lead_id, action == "hold")
         else:
             sender = request.form.get("sender_id")
             db.reassign_lead(lead_id, int(sender) if sender else None)

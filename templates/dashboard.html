@@ -53,6 +53,10 @@
       Write drafts for {{ counts.no_message }} new lead{{ '' if counts.no_message == 1 else 's' }}
     </button>
   </form>
+  {% if counts.on_hold %}
+    <p class="muted">{{ counts.on_hold }} lead{{ '' if counts.on_hold == 1 else 's' }} marked <b>send = no</b> are held back.
+      Release them on the <a href="{{ url_for('leads') }}">Leads</a> page.</p>
+  {% endif %}
   {% if counts.unassigned %}
     <p class="warn">{{ counts.unassigned }} leads have no sender yet and are skipped. <a href="{{ url_for('senders') }}">Add a sender</a> first.</p>
   {% endif %}

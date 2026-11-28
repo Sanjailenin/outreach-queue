@@ -263,6 +263,23 @@ A CSV file with a header row. Column names are flexible (case doesn't matter):
 | `notes` | `context`, `personalization` | helps a lot | `Spoke on a panel about onboarding` |
 | `type` | `kind` | optional | `message` (already connected, the default) or `connection` (new request). With the Chrome helper this is only a fallback: it checks on LinkedIn itself. |
 
+| `send` | `approved`, `include` | optional | `yes` = goes into the sending queue (also when left empty). `no` = saved but held back. |
+
+**The `send` column** lets you load your whole list at once and decide who goes out. People marked `no` get no
+draft and never appear in anyone's queue. To release them, press **Send it** next to their name on the Leads page,
+or import the file again with `yes`. Importing someone who's already in the list only updates their `send` value;
+nothing else changes. **Hold** puts a person back on hold. Sending itself stays manual: the helper types the
+message and you press Send.
+
+Example:
+
+```csv
+first_name,last_name,company,role,profile_url,notes,type,send
+Maya,Example,Northwind Analytics,Head of Growth,https://www.linkedin.com/in/maya-example,Spoke on a panel about B2B onboarding,message,yes
+Jonas,Sample,Contoso Logistics,VP Operations,https://www.linkedin.com/in/jonas-sample,Company is expanding to three new cities,connection,yes
+Priya,Placeholder,Fabrikam Health,Product Manager,https://www.linkedin.com/in/priya-placeholder,,,no
+```
+
 Rows without a LinkedIn URL are skipped, and so are people already in the list. Excel users: **File → Save As →
 CSV UTF-8**.
 
